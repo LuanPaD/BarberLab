@@ -26,8 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/app/_components/ui/card"
-import { format } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { BARBERSHOP_TIME_ZONE } from "@/app/_lib/opening-hours"
 
 export async function generateMetadata(): Promise<Metadata> {
   const barbershop = await getSingleTenantBarbershop()
@@ -39,6 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
       "Acompanhe seus horários confirmados, veja o histórico de atendimentos e cancele reservas.",
   }
 }
+
+const nextBookingFormatter = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: BARBERSHOP_TIME_ZONE,
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+})
 
 const getMostFrequent = (items: (string | undefined | null)[]) => {
   const counts = items.reduce(
@@ -226,9 +233,7 @@ const Bookings = async () => {
                         <CardContent className="pt-0">
                           <p className="text-lg font-semibold">
                             {nextBooking
-                              ? format(nextBooking.date, "dd 'de' MMM, HH:mm", {
-                                  locale: ptBR,
-                                })
+                              ? nextBookingFormatter.format(nextBooking.date)
                               : "Nenhum marcado"}
                           </p>
                           <p className="text-muted-foreground text-sm">
