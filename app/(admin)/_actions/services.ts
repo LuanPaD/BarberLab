@@ -11,7 +11,7 @@ const revalidateServices = () => {
   revalidatePath("/services")
   revalidatePath("/dashboard")
   revalidatePath("/barbershops")
-  revalidatePath("/")
+  revalidatePath("/", "layout")
 }
 
 export const upsertService = async (input: unknown) => {

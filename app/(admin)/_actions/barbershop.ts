@@ -33,7 +33,7 @@ export const saveBarbershopProfile = async (input: unknown) => {
   })
 
   revalidatePath("/settings")
-  revalidatePath("/")
+  revalidatePath("/", "layout")
   revalidatePath("/barbershops")
   revalidatePath(`/barbershops/${admin.barbershopId}`)
 
