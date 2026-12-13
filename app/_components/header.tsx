@@ -3,7 +3,7 @@
 import Image from "next/image"
 import { Card, CardContent } from "./ui/card"
 import { Button } from "./ui/button"
-import { MenuIcon, SearchIcon } from "lucide-react"
+import { MenuIcon, ScissorsIcon, SearchIcon } from "lucide-react"
 import { Sheet, SheetTrigger } from "./ui/sheet"
 import SidebarSheet from "./sidebar-sheet"
 import Link from "next/link"
@@ -28,9 +28,10 @@ const filterSearchableElements = (searchTerm: string) => {
 
 interface HeaderProps {
   singleTenant?: boolean
+  brandName?: string
 }
 
-const Header = ({ singleTenant = false }: HeaderProps) => {
+const Header = ({ singleTenant = false, brandName }: HeaderProps) => {
   const [searchTerm, setSearchTerm] = React.useState("")
   const [showSearch, setShowSearch] = React.useState(false)
 
@@ -52,15 +53,26 @@ const Header = ({ singleTenant = false }: HeaderProps) => {
   return (
     <Card className="bg-card/95 sticky top-0 z-50 border-b backdrop-blur-sm">
       <CardContent className="flex flex-row items-center justify-between p-5 lg:px-8 lg:py-6">
-        <Link href="/" className="flex items-center gap-2">
-          <Image
-            alt="Barber Lab"
-            src="/logo.png"
-            priority
-            height={18}
-            width={120}
-            className="h-auto w-auto lg:h-8"
-          />
+        <Link href="/" className="flex items-center gap-2.5">
+          {singleTenant && brandName ? (
+            <>
+              <span className="bg-primary/15 text-primary flex h-9 w-9 items-center justify-center rounded-xl">
+                <ScissorsIcon className="h-4 w-4" />
+              </span>
+              <span className="text-lg font-bold tracking-tight lg:text-xl">
+                {brandName}
+              </span>
+            </>
+          ) : (
+            <Image
+              alt="Barber Lab"
+              src="/logo.png"
+              priority
+              height={18}
+              width={120}
+              className="h-auto w-auto lg:h-8"
+            />
+          )}
         </Link>
 
         {/* Navegação Desktop */}

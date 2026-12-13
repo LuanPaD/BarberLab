@@ -1,4 +1,6 @@
 import Header from "@/app/_components/header"
+import { getSingleTenantBarbershop } from "@/app/_data/get-barbershop-by-id"
+import { isSingleTenant } from "@/app/_lib/deployment"
 
 interface InstitutionalPageProps {
   eyebrow: string
@@ -8,16 +10,21 @@ interface InstitutionalPageProps {
   children: React.ReactNode
 }
 
-const InstitutionalPage = ({
+const InstitutionalPage = async ({
   eyebrow,
   title,
   description,
   updatedAt,
   children,
 }: InstitutionalPageProps) => {
+  const singleBarbershop = await getSingleTenantBarbershop()
+
   return (
     <div className="from-background via-background to-muted/20 min-h-svh bg-linear-to-br">
-      <Header />
+      <Header
+        singleTenant={isSingleTenant}
+        brandName={singleBarbershop?.name}
+      />
 
       <div className="mx-auto max-w-3xl px-5 py-10 lg:px-8 lg:py-16">
         <header className="space-y-3 border-b pb-8">

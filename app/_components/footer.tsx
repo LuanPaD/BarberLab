@@ -1,171 +1,237 @@
 import { CardContent } from "./ui/card"
-import { MapPinIcon, MessageCircleIcon, MailIcon } from "lucide-react"
+import {
+  MapPinIcon,
+  MessageCircleIcon,
+  MailIcon,
+  PhoneIcon,
+} from "lucide-react"
 import Link from "next/link"
 import { isSingleTenant } from "@/app/_lib/deployment"
 
-const Footer = () => {
+interface FooterBarbershop {
+  name: string
+  address: string
+  description: string
+  phones: string[]
+  services: { id: string; name: string }[]
+}
+
+interface FooterProps {
+  barbershop?: FooterBarbershop | null
+}
+
+const DEFAULT_SERVICES = [
+  { label: "Corte de Cabelo", query: "Cabelo" },
+  { label: "Barba", query: "Barba" },
+  { label: "Acabamento", query: "Acabamento" },
+  { label: "Massagem", query: "Massagem" },
+]
+
+const Footer = ({ barbershop }: FooterProps) => {
+  const singleShop = isSingleTenant && barbershop ? barbershop : null
+  const brandName = singleShop?.name ?? "Barber Lab"
+  const year = new Date().getFullYear()
+
   return (
     <footer className="bg-card/30 border-t backdrop-blur-sm">
       <CardContent className="px-5 py-6 lg:px-8 lg:py-12">
         <div className="mx-auto max-w-7xl">
-          {/* Mobile layout */}
-          <div className="lg:hidden">
-            <p className="text-center text-sm text-gray-400">
-              © {new Date().getFullYear()} Copyright{" "}
-              <span className="font-bold">Barber Lab</span>
+          <div className="space-y-1 text-center lg:hidden">
+            <p className="text-muted-foreground text-sm">
+              © {year} <span className="font-bold">{brandName}</span>
             </p>
-
-            <p>
-              {" "}
-              Desenvolvido por <span className="font-bold">Luan</span>
+            <p className="text-muted-foreground/80 text-xs">
+              Desenvolvido por <span className="font-semibold">Luan</span>
             </p>
           </div>
 
-          {/* Desktop layout */}
           <div className="hidden lg:block">
             <div className="mb-8 grid grid-cols-4 gap-8">
-              {/* Brand column */}
               <div className="space-y-4">
-                <h3 className="text-xl font-bold">Barber Lab</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed">
-                  A melhor plataforma para agendar seu horário com os melhores
-                  barbeiros da cidade.
+                <h3 className="text-xl font-bold">{brandName}</h3>
+                <p className="text-muted-foreground line-clamp-3 text-sm leading-relaxed">
+                  {singleShop
+                    ? singleShop.description
+                    : "A melhor plataforma para agendar seu horário com os melhores barbeiros da cidade."}
                 </p>
-                <div className="text-muted-foreground flex items-center gap-2 text-sm">
-                  <MapPinIcon className="h-4 w-4" />
-                  <span>São Paulo, SP</span>
+                <div className="text-muted-foreground flex items-start gap-2 text-sm">
+                  <MapPinIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    {singleShop ? singleShop.address : "São Paulo, SP"}
+                  </span>
                 </div>
               </div>
 
-              {/* Services column */}
               <div className="space-y-4">
                 <h4 className="font-semibold">Serviços</h4>
                 <ul className="text-muted-foreground space-y-2 text-sm">
-                  <li>
-                    <Link
-                      href={
-                        isSingleTenant
-                          ? "/#servicos"
-                          : "/barbershops?service=Cabelo"
-                      }
-                      className="hover:text-primary transition-colors"
-                    >
-                      Corte de Cabelo
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href={
-                        isSingleTenant
-                          ? "/#servicos"
-                          : "/barbershops?service=Barba"
-                      }
-                      className="hover:text-primary transition-colors"
-                    >
-                      Barba
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href={
-                        isSingleTenant
-                          ? "/#servicos"
-                          : "/barbershops?service=Acabamento"
-                      }
-                      className="hover:text-primary transition-colors"
-                    >
-                      Acabamento
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href={
-                        isSingleTenant
-                          ? "/#servicos"
-                          : "/barbershops?service=Massagem"
-                      }
-                      className="hover:text-primary transition-colors"
-                    >
-                      Massagem
-                    </Link>
-                  </li>
+                  {singleShop
+                    ? singleShop.services.slice(0, 4).map((service) => (
+                        <li key={service.id}>
+                          <Link
+                            href="/#servicos"
+                            className="hover:text-primary transition-colors"
+                          >
+                            {service.name}
+                          </Link>
+                        </li>
+                      ))
+                    : DEFAULT_SERVICES.map((item) => (
+                        <li key={item.query}>
+                          <Link
+                            href={`/barbershops?service=${item.query}`}
+                            className="hover:text-primary transition-colors"
+                          >
+                            {item.label}
+                          </Link>
+                        </li>
+                      ))}
+                  {singleShop && singleShop.services.length === 0 && (
+                    <li>
+                      <Link
+                        href="/#servicos"
+                        className="hover:text-primary transition-colors"
+                      >
+                        Ver serviços
+                      </Link>
+                    </li>
+                  )}
                 </ul>
               </div>
 
-              {/* Company column */}
               <div className="space-y-4">
-                <h4 className="font-semibold">Empresa</h4>
+                <h4 className="font-semibold">
+                  {singleShop ? "Navegação" : "Empresa"}
+                </h4>
                 <ul className="text-muted-foreground space-y-2 text-sm">
-                  <li>
-                    <Link
-                      href="/sobre"
-                      className="hover:text-primary transition-colors"
-                    >
-                      Sobre nós
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/carreiras"
-                      className="hover:text-primary transition-colors"
-                    >
-                      Carreiras
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/parceiros"
-                      className="hover:text-primary transition-colors"
-                    >
-                      Parceiros
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/contato"
-                      className="hover:text-primary transition-colors"
-                    >
-                      Contato
-                    </Link>
-                  </li>
+                  {singleShop ? (
+                    <>
+                      <li>
+                        <Link
+                          href="/"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Início
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/#servicos"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Agendar horário
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/bookings"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Meus agendamentos
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/perfil"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Meus dados
+                        </Link>
+                      </li>
+                    </>
+                  ) : (
+                    <>
+                      <li>
+                        <Link
+                          href="/sobre"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Sobre nós
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/carreiras"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Carreiras
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/parceiros"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Parceiros
+                        </Link>
+                      </li>
+                      <li>
+                        <Link
+                          href="/contato"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Contato
+                        </Link>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
 
-              {/* Contact column */}
               <div className="space-y-4">
                 <h4 className="font-semibold">Contato</h4>
                 <div className="text-muted-foreground space-y-3 text-sm">
-                  <div className="flex items-center gap-2">
-                    <MailIcon className="h-4 w-4" />
-                    <a
-                      href="mailto:lptech.contato.labs@gmail.com"
-                      className="hover:text-primary transition-colors"
-                    >
-                      lptech.contato.labs@gmail.com
-                    </a>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MessageCircleIcon className="h-4 w-4" />
-                    <Link
-                      href="/contato"
-                      className="hover:text-primary transition-colors"
-                    >
-                      Fale com a gente
-                    </Link>
-                  </div>
+                  {singleShop ? (
+                    <>
+                      {singleShop.phones.slice(0, 2).map((phone) => (
+                        <div key={phone} className="flex items-center gap-2">
+                          <PhoneIcon className="h-4 w-4 shrink-0" />
+                          <span>{phone}</span>
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-2">
+                        <MessageCircleIcon className="h-4 w-4 shrink-0" />
+                        <Link
+                          href="/#servicos"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Agendar online
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <MailIcon className="h-4 w-4" />
+                        <a
+                          href="mailto:lptech.contato.labs@gmail.com"
+                          className="hover:text-primary transition-colors"
+                        >
+                          lptech.contato.labs@gmail.com
+                        </a>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <MessageCircleIcon className="h-4 w-4" />
+                        <Link
+                          href="/contato"
+                          className="hover:text-primary transition-colors"
+                        >
+                          Fale com a gente
+                        </Link>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Bottom section */}
             <div className="flex items-center justify-between border-t pt-8">
               <p className="text-muted-foreground text-sm">
-                © {new Date().getFullYear()}{" "}
-                <span className="font-bold">Barber Lab</span>. Todos os direitos
-                reservados.
+                © {year} <span className="font-bold">{brandName}</span>. Todos
+                os direitos reservados.
               </p>
 
-              <p>
+              <p className="flex items-center gap-1 text-sm">
                 Desenvolvido por{" "}
                 <Link
                   className="hover:text-primary flex items-center text-[#0077B5] transition-colors"

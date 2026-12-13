@@ -47,7 +47,7 @@ const Home = async ({ searchParams }: HomeProps) => {
   return (
     <div className="from-background via-background to-muted/20 min-h-svh bg-linear-to-br">
       <AccessNotice error={erro} />
-      <Header singleTenant />
+      <Header singleTenant brandName={barbershop.name} />
 
       <BarbershopDetail
         barbershop={barbershop}
