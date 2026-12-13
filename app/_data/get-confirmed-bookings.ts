@@ -1,11 +1,9 @@
-"use server"
-
-import { getServerSession } from "next-auth"
-import { authOptions } from "../_lib/auth"
+import { cache } from "react"
+import { auth } from "../_lib/auth"
 import { db } from "../_lib/prisma"
 
-export const getConfirmedBookings = async () => {
-  const session = await getServerSession(authOptions)
+export const getConfirmedBookings = cache(async () => {
+  const session = await auth()
   if (!session?.user) {
     return []
   }
@@ -40,7 +38,7 @@ export const getConfirmedBookings = async () => {
   })
 
   return bookings.map(toBookingItem)
-}
+})
 
 const toBookingItem = (booking: {
   id: string

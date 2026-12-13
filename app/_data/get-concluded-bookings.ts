@@ -1,11 +1,9 @@
-"use server"
-
-import { getServerSession } from "next-auth"
+import { cache } from "react"
+import { auth } from "../_lib/auth"
 import { db } from "../_lib/prisma"
-import { authOptions } from "../_lib/auth"
 
-export const getConcludedBookings = async () => {
-  const session = await getServerSession(authOptions)
+export const getConcludedBookings = cache(async () => {
+  const session = await auth()
   if (!session?.user) return []
   const bookings = await db.booking.findMany({
     where: {
@@ -38,7 +36,7 @@ export const getConcludedBookings = async () => {
   })
 
   return bookings.map(toBookingItem)
-}
+})
 
 const toBookingItem = (booking: {
   id: string

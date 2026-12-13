@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { PrismaAdapter } from "@auth/prisma-adapter"
 import { Role } from "@prisma/client"
 import { AuthOptions, getServerSession } from "next-auth"
@@ -61,7 +62,7 @@ export const authOptions: AuthOptions = {
   debug: false,
 }
 
-export const auth = () => getServerSession(authOptions)
+export const auth = cache(() => getServerSession(authOptions))
 
 export const requireBarbershopAdmin = async () => {
   const session = await auth()
