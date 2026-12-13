@@ -1,18 +1,20 @@
 import type { Metadata } from "next"
-import { getServerSession } from "next-auth"
 import Header from "@/app/_components/header"
-import { authOptions } from "@/app/_lib/auth"
+import { auth } from "@/app/_lib/auth"
 import BookingItem from "@/app/_components/booking-item"
 import BookingHistory from "../_components/booking-history"
 import { getConfirmedBookings } from "@/app/_data/get-confirmed-bookings"
 import { getConcludedBookings } from "@/app/_data/get-concluded-bookings"
+import { getSingleTenantBarbershop } from "@/app/_data/get-barbershop-by-id"
+import { isSingleTenant } from "@/app/_lib/deployment"
+import { Badge } from "@/app/_components/ui/badge"
 import {
-  Badge,
   CalendarIcon,
   CheckCircleIcon,
   ClockIcon,
   DollarSignIcon,
   MapPinIcon,
+  ScissorsIcon,
   StarIcon,
   TrendingUpIcon,
 } from "lucide-react"
@@ -24,69 +26,89 @@ import {
   CardHeader,
   CardTitle,
 } from "@/app/_components/ui/card"
+import { format } from "date-fns"
+import { ptBR } from "date-fns/locale"
 
-type Booking = {
-  id: string
-  service: {
-    barbershop: {
-      name: string
-    } | null
+export async function generateMetadata(): Promise<Metadata> {
+  const barbershop = await getSingleTenantBarbershop()
+  const brand = barbershop?.name ?? "Barber Lab"
+
+  return {
+    title: `Meus agendamentos | ${brand}`,
+    description:
+      "Acompanhe seus horários confirmados, veja o histórico de atendimentos e cancele reservas.",
   }
 }
 
-export const metadata: Metadata = {
-  title: "Meus agendamentos | Barber Lab",
-  description:
-    "Acompanhe seus horários confirmados, veja o histórico de atendimentos e cancele reservas.",
-}
-
-const Bookings = async () => {
-  const session = await getServerSession(authOptions)
-  if (!session?.user) {
-    return (
-      <>
-        <Header />
-        <div className="space-y-3 p-5">
-          <h1 className="text-xl font-bold">Agendamentos</h1>
-          <p className="text-gray-400">
-            Você precisa estar logado para ver seus agendamentos.
-          </p>
-        </div>
-      </>
-    )
-  }
-
-  const confirmedBookings = await getConfirmedBookings()
-  const concludedBookings = await getConcludedBookings()
-  const totalReservasConfirmadas = confirmedBookings.length
-  const totalReservasConcluidas = concludedBookings.length
-  const totalGasto = concludedBookings.reduce(
-    (total, booking) => total + Number(booking.service.price),
-    0,
-  )
-
-  const allBookings: Booking[] = [...confirmedBookings, ...concludedBookings]
-
-  const uniqueBarbershops = new Set(
-    allBookings.map((b) => b.service.barbershop?.name).filter(Boolean),
-  )
-  const favoriteBarbershop = allBookings.reduce(
-    (acc, booking) => {
-      const name = booking.service.barbershop?.name
-      if (name) {
-        acc[name] = (acc[name] || 0) + 1
+const getMostFrequent = (items: (string | undefined | null)[]) => {
+  const counts = items.reduce(
+    (acc, item) => {
+      if (item) {
+        acc[item] = (acc[item] || 0) + 1
       }
       return acc
     },
     {} as Record<string, number>,
   )
-  const mostVisited = Object.entries(favoriteBarbershop).sort(
-    ([, a], [, b]) => b - a,
-  )[0]
+
+  return Object.entries(counts).sort(([, a], [, b]) => b - a)[0]
+}
+
+const Bookings = async () => {
+  const [session, singleBarbershop] = await Promise.all([
+    auth(),
+    getSingleTenantBarbershop(),
+  ])
+
+  const brandName = singleBarbershop?.name
+  const bookingHref = isSingleTenant ? "/#servicos" : "/barbershops"
+
+  if (!session?.user) {
+    return (
+      <div className="from-background via-background to-muted/20 min-h-svh bg-linear-to-br">
+        <Header singleTenant={isSingleTenant} brandName={brandName} />
+        <div className="mx-auto max-w-2xl space-y-4 p-5 py-12 text-center lg:py-20">
+          <h1 className="text-2xl font-bold">Agendamentos</h1>
+          <p className="text-muted-foreground">
+            Você precisa estar logado para ver seus agendamentos.
+          </p>
+          <Button asChild>
+            <Link href={bookingHref}>Ver serviços</Link>
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const [confirmedBookings, concludedBookings] = await Promise.all([
+    getConfirmedBookings(),
+    getConcludedBookings(),
+  ])
+
+  const totalReservasConfirmadas = confirmedBookings.length
+  const totalReservasConcluidas = concludedBookings.length
+  const totalBookings = totalReservasConfirmadas + totalReservasConcluidas
+  const totalGasto = concludedBookings.reduce(
+    (total, booking) => total + Number(booking.service.price),
+    0,
+  )
+
+  const allBookings = [...confirmedBookings, ...concludedBookings]
+
+  const uniqueBarbershops = new Set(
+    allBookings.map((b) => b.service.barbershop?.name).filter(Boolean),
+  )
+  const mostVisited = getMostFrequent(
+    allBookings.map((b) => b.service.barbershop?.name),
+  )
+  const favoriteService = getMostFrequent(
+    allBookings.map((b) => b.service.name),
+  )
+  const nextBooking = confirmedBookings[0]
 
   return (
     <div className="from-background via-background to-muted/20 min-h-svh bg-linear-to-br">
-      <Header />
+      <Header singleTenant={isSingleTenant} brandName={brandName} />
 
       <div className="mx-auto max-w-7xl">
         <div className="p-5 lg:px-8 lg:py-12">
@@ -109,9 +131,8 @@ const Bookings = async () => {
               </div>
             </div>
 
-            {totalReservasConfirmadas + totalReservasConfirmadas > 0 && (
+            {totalBookings > 0 && (
               <>
-                {/* Stats Dashboard */}
                 <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-6 lg:gap-6">
                   {/* Primary stats */}
 
@@ -173,45 +194,92 @@ const Bookings = async () => {
                   </Card>
                 </div>
 
-                {/* Insights Cards - Desktop only */}
                 <div className="mb-8 hidden lg:grid lg:grid-cols-3 lg:gap-6">
-                  <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <StarIcon className="h-5 w-5 text-yellow-500" />
-                        Barbearia Favorita
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                      <p className="text-lg font-semibold">
-                        {mostVisited?.[0] || "Nenhuma ainda"}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        {mostVisited
-                          ? `${mostVisited[1]} visitas`
-                          : "Faça seu primeiro agendamento"}
-                      </p>
-                    </CardContent>
-                  </Card>
+                  {isSingleTenant ? (
+                    <>
+                      <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <ScissorsIcon className="h-5 w-5 text-yellow-500" />
+                            Serviço Mais Agendado
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <p className="text-lg font-semibold">
+                            {favoriteService?.[0] || "Nenhum ainda"}
+                          </p>
+                          <p className="text-muted-foreground text-sm">
+                            {favoriteService
+                              ? `${favoriteService[1]} ${favoriteService[1] === 1 ? "vez" : "vezes"}`
+                              : "Faça seu primeiro agendamento"}
+                          </p>
+                        </CardContent>
+                      </Card>
 
-                  <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        <MapPinIcon className="h-5 w-5 text-blue-500" />
-                        Locais Visitados
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-0">
-                      <p className="text-lg font-semibold">
-                        {uniqueBarbershops.size}
-                      </p>
-                      <p className="text-muted-foreground text-sm">
-                        {uniqueBarbershops.size === 1
-                          ? "barbearia diferente"
-                          : "barbearias diferentes"}
-                      </p>
-                    </CardContent>
-                  </Card>
+                      <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <CalendarIcon className="h-5 w-5 text-blue-500" />
+                            Próximo Horário
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <p className="text-lg font-semibold">
+                            {nextBooking
+                              ? format(nextBooking.date, "dd 'de' MMM, HH:mm", {
+                                  locale: ptBR,
+                                })
+                              : "Nenhum marcado"}
+                          </p>
+                          <p className="text-muted-foreground text-sm">
+                            {nextBooking
+                              ? nextBooking.service.name
+                              : "Escolha um serviço para agendar"}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </>
+                  ) : (
+                    <>
+                      <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <StarIcon className="h-5 w-5 text-yellow-500" />
+                            Barbearia Favorita
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <p className="text-lg font-semibold">
+                            {mostVisited?.[0] || "Nenhuma ainda"}
+                          </p>
+                          <p className="text-muted-foreground text-sm">
+                            {mostVisited
+                              ? `${mostVisited[1]} visitas`
+                              : "Faça seu primeiro agendamento"}
+                          </p>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <MapPinIcon className="h-5 w-5 text-blue-500" />
+                            Locais Visitados
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="pt-0">
+                          <p className="text-lg font-semibold">
+                            {uniqueBarbershops.size}
+                          </p>
+                          <p className="text-muted-foreground text-sm">
+                            {uniqueBarbershops.size === 1
+                              ? "barbearia diferente"
+                              : "barbearias diferentes"}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    </>
+                  )}
 
                   <Card className="bg-card/30 hover:bg-card/50 border-0 backdrop-blur-sm transition-colors">
                     <CardHeader className="pb-3">
@@ -226,8 +294,7 @@ const Bookings = async () => {
                         <p className="text-lg font-semibold">Ativo</p>
                       </div>
                       <p className="text-muted-foreground text-sm">
-                        {totalReservasConfirmadas + totalReservasConcluidas}{" "}
-                        agendamentos totais
+                        {totalBookings} agendamentos totais
                       </p>
                     </CardContent>
                   </Card>
@@ -237,47 +304,43 @@ const Bookings = async () => {
           </div>
 
           <div className="space-y-3 p-5">
-            {/* Empty state */}
-            {totalReservasConfirmadas === 0 &&
-              totalReservasConcluidas === 0 && (
-                <Card className="from-card/50 to-card/30 overflow-hidden border-0 bg-linear-to-br backdrop-blur-sm">
-                  <CardContent className="relative p-8 text-center lg:p-16">
-                    {/* Background decoration */}
-                    <div className="from-primary/5 absolute inset-0 bg-linear-to-br to-transparent"></div>
-                    <div className="relative z-10">
-                      <div className="from-primary/20 to-primary/10 mx-auto mb-8 flex h-32 w-32 items-center justify-center rounded-full bg-linear-to-br shadow-lg">
-                        <CalendarIcon className="text-primary h-16 w-16" />
-                      </div>
-                      <h3 className="mb-4 text-2xl font-bold lg:text-3xl">
-                        Nenhum agendamento encontrado
-                      </h3>
-                      <p className="text-muted-foreground mx-auto mb-8 max-w-md lg:text-lg">
-                        Você ainda não possui agendamentos. Que tal agendar seu
-                        primeiro horário com os melhores barbeiros da cidade?
-                      </p>
-                      <div className="flex flex-col justify-center gap-4 sm:flex-row">
-                        <Button
-                          size="lg"
-                          className="bg-primary hover:bg-primary/90 shadow-lg"
-                          asChild
-                        >
-                          <Link href="/barbershops">
-                            <CalendarIcon className="mr-2 h-5 w-5" />
-                            Agendar Agora
-                          </Link>
-                        </Button>
+            {totalBookings === 0 && (
+              <Card className="from-card/50 to-card/30 overflow-hidden border-0 bg-linear-to-br backdrop-blur-sm">
+                <CardContent className="relative p-8 text-center lg:p-16">
+                  <div className="from-primary/5 absolute inset-0 bg-linear-to-br to-transparent"></div>
+                  <div className="relative z-10">
+                    <div className="from-primary/20 to-primary/10 mx-auto mb-8 flex h-32 w-32 items-center justify-center rounded-full bg-linear-to-br shadow-lg">
+                      <CalendarIcon className="text-primary h-16 w-16" />
+                    </div>
+                    <h3 className="mb-4 text-2xl font-bold lg:text-3xl">
+                      Nenhum agendamento encontrado
+                    </h3>
+                    <p className="text-muted-foreground mx-auto mb-8 max-w-md lg:text-lg">
+                      {isSingleTenant
+                        ? "Você ainda não possui agendamentos. Escolha um serviço e reserve seu horário agora mesmo."
+                        : "Você ainda não possui agendamentos. Que tal agendar seu primeiro horário com os melhores barbeiros da cidade?"}
+                    </p>
+                    <div className="flex flex-col justify-center gap-4 sm:flex-row">
+                      <Button
+                        size="lg"
+                        className="bg-primary hover:bg-primary/90 shadow-lg"
+                        asChild
+                      >
+                        <Link href={bookingHref}>
+                          <CalendarIcon className="mr-2 h-5 w-5" />
+                          Agendar Agora
+                        </Link>
+                      </Button>
+                      {!isSingleTenant && (
                         <Button variant="outline" size="lg" asChild>
                           <Link href="/">Explorar Barbearias</Link>
                         </Button>
-                      </div>
+                      )}
                     </div>
-                  </CardContent>
-                </Card>
-              )}
-            {totalReservasConfirmadas === 0 &&
-              totalReservasConcluidas === 0 && (
-                <p className="text-gray-400">Você não tem agendamentos.</p>
-              )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {totalReservasConfirmadas > 0 && (
               <div className="mb-12 lg:mb-20">
@@ -334,7 +397,7 @@ const Bookings = async () => {
             )}
           </div>
 
-          {(totalReservasConfirmadas > 0 || totalReservasConcluidas > 0) && (
+          {totalBookings > 0 && (
             <div className="mt-16 lg:mt-24">
               <Card className="from-primary/10 to-primary/5 border-primary/20 overflow-hidden bg-linear-to-br backdrop-blur-sm">
                 <CardContent className="relative p-8 text-center lg:p-12">
@@ -352,7 +415,7 @@ const Bookings = async () => {
                       className="bg-primary hover:bg-primary/90 shadow-lg"
                       asChild
                     >
-                      <Link href="/barbershops">
+                      <Link href={bookingHref}>
                         <CalendarIcon className="mr-2 h-5 w-5" />
                         Agendar Novo Horário
                       </Link>
