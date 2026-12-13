@@ -99,14 +99,21 @@ const BookingSheet = ({
     setIsLoadingSlots(true)
 
     const load = async () => {
-      const [intervals, hours] = await Promise.all([
-        getUnavailableIntervals({ date: selectedDay, serviceId: service.id }),
-        getServiceOpeningHours(service.id),
-      ])
-      if (!current) return
-      setUnavailable(intervals)
-      setOpeningHours(hours)
-      setIsLoadingSlots(false)
+      try {
+        const [intervals, hours] = await Promise.all([
+          getUnavailableIntervals({ date: selectedDay, serviceId: service.id }),
+          getServiceOpeningHours(service.id),
+        ])
+        if (!current) return
+        setUnavailable(intervals)
+        setOpeningHours(hours)
+      } catch (error) {
+        console.error(error)
+        if (!current) return
+        toast.error("Não foi possível carregar os horários. Tente novamente.")
+      } finally {
+        if (current) setIsLoadingSlots(false)
+      }
     }
 
     load()
