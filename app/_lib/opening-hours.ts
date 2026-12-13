@@ -73,7 +73,9 @@ export const isClosedOn = (hours: OpeningHourSlot[], date: Date) => {
   return !day || day.isClosed
 }
 
-const WEEKDAY_MAP: Record<string, number> = {
+export const BARBERSHOP_TIME_ZONE = "America/Sao_Paulo"
+
+const WEEKDAY_BY_SHORT_NAME: Record<string, number> = {
   Sun: 0,
   Mon: 1,
   Tue: 2,
@@ -83,17 +85,40 @@ const WEEKDAY_MAP: Record<string, number> = {
   Sat: 6,
 }
 
-export const getCurrentWeekdayInSaoPaulo = (now = new Date()): number => {
-  const shortDay = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo",
-    weekday: "short",
-  }).format(now)
-  return WEEKDAY_MAP[shortDay] ?? now.getDay()
+const barbershopClockFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: BARBERSHOP_TIME_ZONE,
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
+
+const getBarbershopClock = (now: Date) => {
+  const parts = barbershopClockFormatter.formatToParts(now)
+  const partValue = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? ""
+
+  return {
+    weekday: WEEKDAY_BY_SHORT_NAME[partValue("weekday")] ?? now.getDay(),
+    minutes: Number(partValue("hour")) * 60 + Number(partValue("minute")),
+  }
+}
+
+const buildOpenStatusLabel = (
+  hours: OpeningHourSlot,
+  currentMinutes: number,
+  isOpen: boolean,
+) => {
+  if (isOpen) return `Aberto agora · fecha às ${hours.closesAt}`
+  if (currentMinutes < toMinutes(hours.opensAt)) {
+    return `Abre hoje às ${hours.opensAt}`
+  }
+  return "Fechado agora"
 }
 
 export const getOpenStatus = (hours: OpeningHourSlot[], now = new Date()) => {
-  const weekday = getCurrentWeekdayInSaoPaulo(now)
-  const todayHours = hours.find((h) => h.weekday === weekday)
+  const { weekday, minutes } = getBarbershopClock(now)
+  const todayHours = hours.find((hour) => hour.weekday === weekday)
 
   if (!todayHours || todayHours.isClosed) {
     return {
@@ -104,32 +129,13 @@ export const getOpenStatus = (hours: OpeningHourSlot[], now = new Date()) => {
     }
   }
 
-  const timeParts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(now)
-
-  const currentHour = Number(
-    timeParts.find((p) => p.type === "hour")?.value ?? 0,
-  )
-  const currentMinute = Number(
-    timeParts.find((p) => p.type === "minute")?.value ?? 0,
-  )
-  const currentMinutes = currentHour * 60 + currentMinute
-
-  const opens = toMinutes(todayHours.opensAt)
-  const closes = toMinutes(todayHours.closesAt)
-  const isOpen = currentMinutes >= opens && currentMinutes < closes
+  const isOpen =
+    minutes >= toMinutes(todayHours.opensAt) &&
+    minutes < toMinutes(todayHours.closesAt)
 
   return {
     isOpen,
-    label: isOpen
-      ? `Aberto agora · fecha às ${todayHours.closesAt}`
-      : currentMinutes < opens
-        ? `Abre hoje às ${todayHours.opensAt}`
-        : "Fechado agora",
+    label: buildOpenStatusLabel(todayHours, minutes, isOpen),
     weekday,
     todayHours,
   }
