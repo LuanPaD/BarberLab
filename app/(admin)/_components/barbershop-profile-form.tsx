@@ -16,7 +16,7 @@ import { Textarea } from "@/app/_components/ui/textarea"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { PlusIcon, SaveIcon, Trash2Icon } from "lucide-react"
 import Image from "next/image"
-import { useFieldArray, useForm } from "react-hook-form"
+import { useFieldArray, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import { saveBarbershopProfile } from "../_actions/barbershop"
 import {
@@ -39,7 +39,7 @@ const BarbershopProfileForm = ({ profile }: BarbershopProfileFormProps) => {
     name: "phones" as never,
   })
 
-  const imageUrl = form.watch("imageUrl")
+  const imageUrl = useWatch({ control: form.control, name: "imageUrl" })
 
   const onSubmit = async (values: BarbershopProfileInput) => {
     const result = await saveBarbershopProfile(values)
