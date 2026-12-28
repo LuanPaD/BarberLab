@@ -2,16 +2,17 @@
 
 import { requireBarbershopAdmin } from "@/app/_lib/auth"
 import { db } from "@/app/_lib/prisma"
-import { BookingStatus } from "@prisma/client"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { findConflictingBookings, withScheduleLock } from "@/app/_lib/schedule"
+import { isDay, toBarbershopDate } from "@/app/_lib/time-zone"
 import { consumeRateLimit, rateLimitError } from "@/app/_lib/rate-limit"
 
 const timeSchema = z.string().regex(/^\d{2}:\d{2}$/, "Horário inválido.")
 
 const createSchema = z
   .object({
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+    date: z.string().refine(isDay, "Data inválida."),
     startTime: timeSchema,
     endTime: timeSchema,
     reason: z.string().trim().max(120).optional(),
@@ -20,12 +21,6 @@ const createSchema = z
     message: "O fim do bloqueio precisa ser depois do início.",
     path: ["endTime"],
   })
-
-const buildDate = (date: string, time: string) => {
-  const [year, month, day] = date.split("-").map(Number)
-  const [hour, minute] = time.split(":").map(Number)
-  return new Date(year, month - 1, day, hour, minute, 0, 0)
-}
 
 export const createScheduleBlock = async (input: unknown) => {
   const admin = await requireBarbershopAdmin()
@@ -47,32 +42,33 @@ export const createScheduleBlock = async (input: unknown) => {
   }
 
   const { date, startTime, endTime, reason } = parsed.data
-  const startsAt = buildDate(date, startTime)
-  const endsAt = buildDate(date, endTime)
+  const startsAt = toBarbershopDate(date, startTime)
+  const endsAt = toBarbershopDate(date, endTime)
 
-  const conflicting = await db.booking.count({
-    where: {
-      status: { not: BookingStatus.CANCELED },
-      date: { gte: startsAt, lt: endsAt },
-      service: { barbershopId: admin.barbershopId },
-    },
-  })
+  const { barbershopId } = admin
 
-  if (conflicting > 0) {
-    return {
-      ok: false as const,
-      error: `Existe ${conflicting} agendamento(s) nesse intervalo. Cancele ou reagende antes de bloquear.`,
-    }
-  }
-
-  await db.scheduleBlock.create({
-    data: {
-      barbershopId: admin.barbershopId,
+  const result = await withScheduleLock(barbershopId, async (tx) => {
+    const conflicts = await findConflictingBookings(tx, {
+      barbershopId,
       startsAt,
       endsAt,
-      reason: reason || null,
-    },
+    })
+
+    if (conflicts.length > 0) {
+      return {
+        ok: false as const,
+        error: `Existe ${conflicts.length} agendamento(s) nesse intervalo. Cancele ou reagende antes de bloquear.`,
+      }
+    }
+
+    await tx.scheduleBlock.create({
+      data: { barbershopId, startsAt, endsAt, reason: reason || null },
+    })
+
+    return { ok: true as const }
   })
+
+  if (!result.ok) return result
 
   revalidatePath("/schedule")
   revalidatePath("/dashboard")

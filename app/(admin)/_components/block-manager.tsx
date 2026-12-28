@@ -14,7 +14,7 @@ import {
 } from "@/app/_components/ui/dialog"
 import { Input } from "@/app/_components/ui/input"
 import { Label } from "@/app/_components/ui/label"
-import { format } from "date-fns"
+import { formatDay, formatInBarbershop } from "@/app/_lib/time-zone"
 import { LockIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { useState, useTransition } from "react"
 import { toast } from "sonner"
@@ -23,10 +23,9 @@ import {
   deleteScheduleBlock,
 } from "../_actions/schedule-blocks"
 import type { AgendaBlock } from "../_data/get-day-agenda"
-import { toDateParam } from "../_lib/format"
 
 interface BlockManagerProps {
-  date: Date
+  day: string
   blocks: AgendaBlock[]
 }
 
@@ -40,7 +39,7 @@ const PRESETS = [
   },
 ]
 
-const BlockManager = ({ date, blocks }: BlockManagerProps) => {
+const BlockManager = ({ day, blocks }: BlockManagerProps) => {
   const [isOpen, setIsOpen] = useState(false)
   const [startTime, setStartTime] = useState("12:00")
   const [endTime, setEndTime] = useState("13:00")
@@ -56,7 +55,7 @@ const BlockManager = ({ date, blocks }: BlockManagerProps) => {
   const handleCreate = () => {
     startTransition(async () => {
       const result = await createScheduleBlock({
-        date: toDateParam(date),
+        date: day,
         startTime,
         endTime,
         reason: reason.trim() || undefined,
@@ -104,7 +103,7 @@ const BlockManager = ({ date, blocks }: BlockManagerProps) => {
                 <DialogTitle>Bloquear horário</DialogTitle>
                 <DialogDescription>
                   O intervalo fica indisponível para novos agendamentos em{" "}
-                  {format(date, "dd/MM/yyyy")}.
+                  {formatDay(day, "dd/MM/yyyy")}.
                 </DialogDescription>
               </DialogHeader>
 
@@ -187,8 +186,8 @@ const BlockManager = ({ date, blocks }: BlockManagerProps) => {
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
-                    {format(block.startsAt, "HH:mm")} –{" "}
-                    {format(block.endsAt, "HH:mm")}
+                    {formatInBarbershop(block.startsAt, "HH:mm")} –{" "}
+                    {formatInBarbershop(block.endsAt, "HH:mm")}
                   </p>
                   <p className="text-muted-foreground truncate text-xs">
                     {block.reason ?? "Horário bloqueado"}

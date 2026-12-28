@@ -3,16 +3,18 @@
 import { Calendar } from "@/app/_components/ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect, useState } from "react"
-import { toDateParam } from "../_lib/format"
+import { parseISO } from "date-fns"
+import { useEffect, useMemo, useState } from "react"
+import { calendarDateToDay } from "@/app/_lib/time-zone"
 
 interface ScheduleCalendarProps {
-  date: Date
+  day: string
 }
 
-const ScheduleCalendar = ({ date }: ScheduleCalendarProps) => {
+const ScheduleCalendar = ({ day }: ScheduleCalendarProps) => {
   const router = useRouter()
   const pathname = usePathname()
+  const date = useMemo(() => parseISO(day), [day])
   const [visibleMonth, setVisibleMonth] = useState(date)
 
   useEffect(() => setVisibleMonth(date), [date])
@@ -26,7 +28,7 @@ const ScheduleCalendar = ({ date }: ScheduleCalendarProps) => {
       onMonthChange={setVisibleMonth}
       onSelect={(selectedDay) => {
         if (!selectedDay) return
-        router.push(`${pathname}?date=${toDateParam(selectedDay)}`)
+        router.push(`${pathname}?date=${calendarDateToDay(selectedDay)}`)
       }}
       className="w-full"
     />

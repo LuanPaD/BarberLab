@@ -1,22 +1,19 @@
 "use client"
 
 import { Button } from "@/app/_components/ui/button"
-import { addDays, format } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { formatDay, getBarbershopDay, shiftDay } from "@/app/_lib/time-zone"
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
 import { usePathname, useRouter } from "next/navigation"
-import { toDateParam } from "../_lib/format"
 
 interface DayNavigatorProps {
-  date: Date
+  day: string
 }
 
-const DayNavigator = ({ date }: DayNavigatorProps) => {
+const DayNavigator = ({ day }: DayNavigatorProps) => {
   const router = useRouter()
   const pathname = usePathname()
 
-  const goTo = (target: Date) =>
-    router.push(`${pathname}?date=${toDateParam(target)}`)
+  const goTo = (target: string) => router.push(`${pathname}?date=${target}`)
 
   return (
     <div className="flex items-center gap-2">
@@ -24,17 +21,17 @@ const DayNavigator = ({ date }: DayNavigatorProps) => {
         variant="outline"
         size="icon"
         aria-label="Dia anterior"
-        onClick={() => goTo(addDays(date, -1))}
+        onClick={() => goTo(shiftDay(day, -1))}
       >
         <ChevronLeftIcon />
       </Button>
 
       <div className="bg-card/50 min-w-0 flex-1 rounded-lg border px-4 py-2 text-center sm:min-w-[190px] sm:flex-none">
         <p className="text-sm font-semibold first-letter:uppercase sm:hidden">
-          {format(date, "EEE, dd 'de' MMM", { locale: ptBR })}
+          {formatDay(day, "EEE, dd 'de' MMM")}
         </p>
         <p className="hidden text-sm font-semibold first-letter:uppercase sm:block">
-          {format(date, "EEEE, dd 'de' MMMM", { locale: ptBR })}
+          {formatDay(day, "EEEE, dd 'de' MMMM")}
         </p>
       </div>
 
@@ -42,14 +39,14 @@ const DayNavigator = ({ date }: DayNavigatorProps) => {
         variant="outline"
         size="icon"
         aria-label="Próximo dia"
-        onClick={() => goTo(addDays(date, 1))}
+        onClick={() => goTo(shiftDay(day, 1))}
       >
         <ChevronRightIcon />
       </Button>
 
       {/* Sempre renderizado: esconder por `isToday` compara com o relógio
           durante o render e o servidor discordava do cliente. */}
-      <Button variant="secondary" onClick={() => goTo(new Date())}>
+      <Button variant="secondary" onClick={() => goTo(getBarbershopDay())}>
         Hoje
       </Button>
     </div>
