@@ -3,8 +3,8 @@
 import { Avatar, AvatarImage } from "./ui/avatar"
 import { Badge } from "./ui/badge"
 import { Card, CardContent } from "./ui/card"
-import { format, isFuture } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { isFuture } from "date-fns"
+import { formatInBarbershop } from "@/app/_lib/time-zone"
 import {
   Sheet,
   SheetClose,
@@ -115,13 +115,13 @@ const BookingItem = ({ booking }: BookingItemProps) => {
             {/* DIREITA */}
             <div className="flex flex-col items-center justify-center border-l-2 border-solid px-5">
               <p className="text-sm capitalize">
-                {format(booking.date, "MMMM", { locale: ptBR })}
+                {formatInBarbershop(booking.date, "MMMM")}
               </p>
               <p className="text-2xl">
-                {format(booking.date, "dd", { locale: ptBR })}
+                {formatInBarbershop(booking.date, "dd")}
               </p>
               <p className="text-sm">
-                {format(booking.date, "HH:mm", { locale: ptBR })}
+                {formatInBarbershop(booking.date, "HH:mm")}
               </p>
             </div>
           </CardContent>

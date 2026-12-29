@@ -1,6 +1,6 @@
 import { db } from "@/app/_lib/prisma"
 import { BookingStatus } from "@prisma/client"
-import { endOfDay, startOfDay } from "date-fns"
+import { getDayRange } from "@/app/_lib/time-zone"
 
 export interface AgendaBooking {
   id: string
@@ -28,14 +28,13 @@ export interface AgendaBlock {
   reason: string | null
 }
 
-export const getDayAgenda = async (barbershopId: string, date: Date) => {
-  const from = startOfDay(date)
-  const to = endOfDay(date)
+export const getDayAgenda = async (barbershopId: string, day: string) => {
+  const { from, to } = getDayRange(day)
 
   const [bookings, blocks] = await Promise.all([
     db.booking.findMany({
       where: {
-        date: { gte: from, lte: to },
+        date: { gte: from, lt: to },
         service: { barbershopId },
       },
       orderBy: { date: "asc" },
@@ -65,8 +64,8 @@ export const getDayAgenda = async (barbershopId: string, date: Date) => {
     db.scheduleBlock.findMany({
       where: {
         barbershopId,
-        startsAt: { lte: to },
-        endsAt: { gte: from },
+        startsAt: { lt: to },
+        endsAt: { gt: from },
       },
       orderBy: { startsAt: "asc" },
       select: { id: true, startsAt: true, endsAt: true, reason: true },

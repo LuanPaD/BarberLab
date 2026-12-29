@@ -1,15 +1,16 @@
 "use server"
 
 import { BookingStatus } from "@prisma/client"
-import { addMinutes, endOfDay, startOfDay } from "date-fns"
+import { addMinutes } from "date-fns"
 import { auth } from "../_lib/auth"
 import { db } from "../_lib/prisma"
 import { withDefaults } from "../_lib/opening-hours"
+import { getDayRange, isDay } from "../_lib/time-zone"
 import { consumeRateLimit, getClientIp } from "../_lib/rate-limit"
 
 interface GetUnavailableIntervalsProps {
   serviceId: string
-  date: Date
+  day: string
 }
 
 export interface UnavailableInterval {
@@ -19,10 +20,10 @@ export interface UnavailableInterval {
 
 export const getUnavailableIntervals = async ({
   serviceId,
-  date,
+  day,
 }: GetUnavailableIntervalsProps): Promise<UnavailableInterval[]> => {
   const session = await auth()
-  if (!session?.user) return []
+  if (!session?.user || !isDay(day)) return []
 
   const limit = await consumeRateLimit("readSchedule", session.user.id)
   if (!limit.allowed) return []
@@ -33,13 +34,12 @@ export const getUnavailableIntervals = async ({
   })
   if (!service) return []
 
-  const from = startOfDay(date)
-  const to = endOfDay(date)
+  const { from, to } = getDayRange(day)
 
   const [bookings, blocks] = await Promise.all([
     db.booking.findMany({
       where: {
-        date: { gte: from, lte: to },
+        date: { gte: from, lt: to },
         status: { not: BookingStatus.CANCELED },
         service: { barbershopId: service.barbershopId },
       },
@@ -51,8 +51,8 @@ export const getUnavailableIntervals = async ({
     db.scheduleBlock.findMany({
       where: {
         barbershopId: service.barbershopId,
-        startsAt: { lte: to },
-        endsAt: { gte: from },
+        startsAt: { lt: to },
+        endsAt: { gt: from },
       },
       select: { startsAt: true, endsAt: true },
     }),

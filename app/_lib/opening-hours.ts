@@ -1,3 +1,5 @@
+import { parseISO } from "date-fns"
+
 export interface OpeningHourSlot {
   weekday: number
   opensAt: string
@@ -64,13 +66,15 @@ export const buildDaySlots = (
 
 export const findDayHours = (
   hours: OpeningHourSlot[],
-  date: Date,
-): OpeningHourSlot | undefined =>
-  hours.find((hour) => hour.weekday === date.getDay())
+  day: string,
+): OpeningHourSlot | undefined => {
+  const weekday = parseISO(day).getDay()
+  return hours.find((hour) => hour.weekday === weekday)
+}
 
-export const isClosedOn = (hours: OpeningHourSlot[], date: Date) => {
-  const day = findDayHours(hours, date)
-  return !day || day.isClosed
+export const isClosedOn = (hours: OpeningHourSlot[], day: string) => {
+  const dayHours = findDayHours(hours, day)
+  return !dayHours || dayHours.isClosed
 }
 
 export const BARBERSHOP_TIME_ZONE = "America/Sao_Paulo"

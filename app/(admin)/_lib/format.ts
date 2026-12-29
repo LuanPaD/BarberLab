@@ -1,3 +1,4 @@
+import { getBarbershopDay, isDay } from "@/app/_lib/time-zone"
 import { BookingStatus } from "@prisma/client"
 
 export const formatCurrency = (value: number) =>
@@ -13,17 +14,8 @@ export const formatDuration = (minutes: number) => {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}min`
 }
 
-export const toDateParam = (date: Date) => {
-  const offset = date.getTimezoneOffset() * 60000
-  return new Date(date.getTime() - offset).toISOString().slice(0, 10)
-}
-
-export const parseDateParam = (value?: string | null) => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date()
-  const [year, month, day] = value.split("-").map(Number)
-  const parsed = new Date(year, month - 1, day)
-  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
-}
+export const parseDayParam = (value?: string) =>
+  isDay(value) ? value : getBarbershopDay()
 
 interface StatusMeta {
   label: string

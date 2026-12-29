@@ -1,5 +1,4 @@
-import { format } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import { formatInBarbershop } from "./time-zone"
 
 const DEFAULT_COUNTRY_CODE = "55"
 
@@ -54,9 +53,9 @@ const formatPrice = (price: number) =>
   )
 
 const formatWhen = (date: Date) => ({
-  day: format(date, "dd/MM/yyyy", { locale: ptBR }),
-  weekday: format(date, "EEEE", { locale: ptBR }),
-  time: format(date, "HH:mm", { locale: ptBR }),
+  day: formatInBarbershop(date, "dd/MM/yyyy"),
+  weekday: formatInBarbershop(date, "EEEE"),
+  time: formatInBarbershop(date, "HH:mm"),
 })
 
 export const buildCustomerConfirmationMessage = ({

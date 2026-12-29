@@ -1,8 +1,11 @@
 import type { Metadata } from "next"
 import { requireBarbershopAdmin } from "@/app/_lib/auth"
 import { db } from "@/app/_lib/prisma"
-import { format, isToday } from "date-fns"
-import { ptBR } from "date-fns/locale"
+import {
+  formatDay,
+  formatInBarbershop,
+  getBarbershopDay,
+} from "@/app/_lib/time-zone"
 import {
   BanknoteIcon,
   CalendarCheckIcon,
@@ -18,7 +21,7 @@ import EmptyState from "../_components/empty-state"
 import PageHeader from "../_components/page-header"
 import StatCard from "../_components/stat-card"
 import { getDayAgenda, summarizeAgenda } from "../_data/get-day-agenda"
-import { formatCurrency, formatDuration, parseDateParam } from "../_lib/format"
+import { formatCurrency, formatDuration, parseDayParam } from "../_lib/format"
 
 interface DashboardProps {
   searchParams: Promise<{ date?: string }>
@@ -34,10 +37,11 @@ const Dashboard = async ({ searchParams }: DashboardProps) => {
   if (!admin) redirect("/")
 
   const { date: dateParam } = await searchParams
-  const date = parseDateParam(dateParam)
+  const day = parseDayParam(dateParam)
+  const isToday = day === getBarbershopDay()
 
   const [{ bookings, blocks }, barbershop] = await Promise.all([
-    getDayAgenda(admin.barbershopId, date),
+    getDayAgenda(admin.barbershopId, day),
     db.barbershop.findUnique({
       where: { id: admin.barbershopId },
       select: { name: true, address: true },
@@ -49,18 +53,14 @@ const Dashboard = async ({ searchParams }: DashboardProps) => {
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-5 lg:px-8 lg:py-10">
       <PageHeader
-        eyebrow={isToday(date) ? "Hoje" : "Visão do dia"}
-        title={
-          isToday(date)
-            ? `Olá, ${firstName}!`
-            : format(date, "dd 'de' MMMM", { locale: ptBR })
-        }
+        eyebrow={isToday ? "Hoje" : "Visão do dia"}
+        title={isToday ? `Olá, ${firstName}!` : formatDay(day, "dd 'de' MMMM")}
         description={
-          isToday(date)
+          isToday
             ? "Este é o resumo do seu dia."
             : "Veja como ficou (ou vai ficar) esse dia."
         }
-        action={<DayNavigator date={date} />}
+        action={<DayNavigator day={day} />}
       />
 
       {/* Métricas */}
@@ -111,8 +111,8 @@ const Dashboard = async ({ searchParams }: DashboardProps) => {
                 <LockIcon className="text-muted-foreground h-4 w-4 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
-                    {format(block.startsAt, "HH:mm")} –{" "}
-                    {format(block.endsAt, "HH:mm")}
+                    {formatInBarbershop(block.startsAt, "HH:mm")} –{" "}
+                    {formatInBarbershop(block.endsAt, "HH:mm")}
                   </p>
                   <p className="text-muted-foreground truncate text-xs">
                     {block.reason ?? "Horário bloqueado"}

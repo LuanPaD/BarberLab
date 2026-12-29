@@ -1,9 +1,8 @@
-import { format } from "date-fns"
+import { formatInBarbershop } from "@/app/_lib/time-zone"
 import { Card, CardContent } from "./ui/card"
 import { Barbershop, Prisma } from "@prisma/client"
 
 type Decimal = Prisma.Decimal
-import { ptBR } from "date-fns/locale"
 
 interface BookingSummaryProps {
   service: { name: string; price: number | Decimal }
@@ -32,15 +31,13 @@ const BookingSummary = ({
         <div className="flex items-center justify-between">
           <h2 className="text-sm text-gray-400">Data</h2>
           <p className="text-sm">
-            {format(selectedDate, "d 'de' MMMM", {
-              locale: ptBR,
-            })}
+            {formatInBarbershop(selectedDate, "d 'de' MMMM")}
           </p>
         </div>
 
         <div className="flex items-center justify-between">
           <h2 className="text-sm text-gray-400">Horário</h2>
-          <p className="text-sm">{format(selectedDate, "HH:mm")}</p>
+          <p className="text-sm">{formatInBarbershop(selectedDate, "HH:mm")}</p>
         </div>
 
         <div className="flex items-center justify-between">

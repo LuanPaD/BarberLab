@@ -12,7 +12,7 @@ import {
 import { Calendar } from "./ui/calendar"
 import { ptBR } from "date-fns/locale"
 import { useEffect, useMemo, useState, useTransition } from "react"
-import { addMinutes, isPast, set } from "date-fns"
+import { addMinutes, isPast } from "date-fns"
 import { createBooking } from "../_actions/create-booking"
 import { useSession } from "next-auth/react"
 import { toast } from "sonner"
@@ -27,6 +27,11 @@ import {
   isClosedOn,
   type OpeningHourSlot,
 } from "../_lib/opening-hours"
+import {
+  calendarDateToDay,
+  getBarbershopDay,
+  toBarbershopDate,
+} from "../_lib/time-zone"
 import BookingSummary from "./booking-summary"
 import {
   buildCustomerConfirmationMessage,
@@ -42,27 +47,21 @@ interface BookingSheetProps {
 
 interface GetTimeListProps {
   intervals: UnavailableInterval[]
-  selectedDay: Date
+  day: string
   durationMinutes: number
   openingHours: OpeningHourSlot[]
 }
 
 const getTimeList = ({
   intervals,
-  selectedDay,
+  day,
   durationMinutes,
   openingHours,
 }: GetTimeListProps) => {
-  const doDia = findDayHours(openingHours, selectedDay)
+  const doDia = findDayHours(openingHours, day)
 
   return buildDaySlots(doDia, durationMinutes).filter((time) => {
-    const [hours, minutes] = time.split(":").map(Number)
-    const startsAt = set(selectedDay, {
-      hours,
-      minutes,
-      seconds: 0,
-      milliseconds: 0,
-    })
+    const startsAt = toBarbershopDate(day, time)
 
     if (isPast(startsAt)) return false
 
@@ -84,6 +83,7 @@ const BookingSheet = ({
 }: BookingSheetProps) => {
   const { data } = useSession()
   const [selectedDay, setSelectedDay] = useState<Date | undefined>(undefined)
+  const day = selectedDay && calendarDateToDay(selectedDay)
   const [selectedTime, setSelectedTime] = useState<string | undefined>(
     undefined,
   )
@@ -93,7 +93,7 @@ const BookingSheet = ({
   const [isCreating, startCreating] = useTransition()
 
   useEffect(() => {
-    if (!selectedDay) return
+    if (!day) return
 
     let current = true
     setIsLoadingSlots(true)
@@ -101,7 +101,7 @@ const BookingSheet = ({
     const load = async () => {
       try {
         const [intervals, hours] = await Promise.all([
-          getUnavailableIntervals({ date: selectedDay, serviceId: service.id }),
+          getUnavailableIntervals({ day, serviceId: service.id }),
           getServiceOpeningHours(service.id),
         ])
         if (!current) return
@@ -120,15 +120,12 @@ const BookingSheet = ({
     return () => {
       current = false
     }
-  }, [selectedDay, service.id])
+  }, [day, service.id])
 
   const selectedDate = useMemo(() => {
-    if (!selectedDay || !selectedTime) return
-    return set(selectedDay, {
-      hours: Number(selectedTime.split(":")[0]),
-      minutes: Number(selectedTime.split(":")[1]),
-    })
-  }, [selectedDay, selectedTime])
+    if (!day || !selectedTime) return
+    return toBarbershopDate(day, selectedTime)
+  }, [day, selectedTime])
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
@@ -188,14 +185,14 @@ const BookingSheet = ({
     })
 
   const timeList = useMemo(() => {
-    if (!selectedDay) return []
+    if (!day) return []
     return getTimeList({
       intervals: unavailable,
-      selectedDay,
+      day,
       durationMinutes: service.durationMinutes,
       openingHours,
     })
-  }, [unavailable, selectedDay, service.durationMinutes, openingHours])
+  }, [unavailable, day, service.durationMinutes, openingHours])
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
@@ -215,7 +212,7 @@ const BookingSheet = ({
               selected={selectedDay}
               onSelect={handleDateSelect}
               disabled={(date: Date) =>
-                date < new Date(new Date().setHours(0, 0, 0, 0))
+                calendarDateToDay(date) < getBarbershopDay()
               }
               className="w-full"
               styles={{
@@ -231,7 +228,7 @@ const BookingSheet = ({
             />
           </div>
 
-          {selectedDay && (
+          {day && (
             <div className="border-b border-solid p-5">
               {isLoadingSlots ? (
                 <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -257,7 +254,7 @@ const BookingSheet = ({
                 </div>
               ) : (
                 <p className="text-muted-foreground text-sm">
-                  {isClosedOn(openingHours, selectedDay)
+                  {isClosedOn(openingHours, day)
                     ? "A barbearia não atende nesse dia."
                     : "Os horários desse dia já foram preenchidos."}
                 </p>

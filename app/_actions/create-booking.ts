@@ -1,7 +1,7 @@
 "use server"
 
 import { BookingStatus } from "@prisma/client"
-import { addMinutes, endOfDay, startOfDay } from "date-fns"
+import { addMinutes } from "date-fns"
 import { revalidatePath } from "next/cache"
 import { auth } from "../_lib/auth"
 import { db } from "../_lib/prisma"
@@ -10,6 +10,8 @@ import {
   findDayHours,
   withDefaults,
 } from "../_lib/opening-hours"
+import { findConflictingBookings, withScheduleLock } from "../_lib/schedule"
+import { getBarbershopDay, toBarbershopDate } from "../_lib/time-zone"
 import { consumeRateLimit, rateLimitError } from "../_lib/rate-limit"
 
 interface CreateBookingParams {
@@ -18,9 +20,6 @@ interface CreateBookingParams {
 }
 
 const MAXIMO_DE_RESERVAS_EM_ABERTO = 3
-
-const overlaps = (aStart: Date, aEnd: Date, bStart: Date, bEnd: Date) =>
-  aStart < bEnd && aEnd > bStart
 
 export const createBooking = async ({
   serviceId,
@@ -84,13 +83,12 @@ export const createBooking = async ({
     }),
   )
 
+  const day = getBarbershopDay(bookingDate)
   const horarioValido = buildDaySlots(
-    findDayHours(openingHours, bookingDate),
+    findDayHours(openingHours, day),
     service.durationMinutes,
-  ).includes(
-    `${String(bookingDate.getHours()).padStart(2, "0")}:${String(
-      bookingDate.getMinutes(),
-    ).padStart(2, "0")}`,
+  ).some(
+    (time) => toBarbershopDate(day, time).getTime() === bookingDate.getTime(),
   )
 
   if (!horarioValido) {
@@ -101,54 +99,46 @@ export const createBooking = async ({
   }
 
   const endsAt = addMinutes(bookingDate, service.durationMinutes)
-  const from = startOfDay(bookingDate)
-  const to = endOfDay(bookingDate)
+  const { barbershopId } = service
 
-  const [sameDayBookings, block] = await Promise.all([
-    db.booking.findMany({
+  const result = await withScheduleLock(barbershopId, async (tx) => {
+    const block = await tx.scheduleBlock.findFirst({
       where: {
-        date: { gte: from, lte: to },
-        status: { not: BookingStatus.CANCELED },
-        service: { barbershopId: service.barbershopId },
-      },
-      select: { date: true, service: { select: { durationMinutes: true } } },
-    }),
-    db.scheduleBlock.findFirst({
-      where: {
-        barbershopId: service.barbershopId,
+        barbershopId,
         startsAt: { lt: endsAt },
         endsAt: { gt: bookingDate },
       },
       select: { id: true },
-    }),
-  ])
+    })
 
-  if (block) {
-    return {
-      ok: false as const,
-      error: "Esse horário está bloqueado pela barbearia.",
+    if (block) {
+      return {
+        ok: false as const,
+        error: "Esse horário está bloqueado pela barbearia.",
+      }
     }
-  }
 
-  const conflict = sameDayBookings.some((booking) =>
-    overlaps(
-      bookingDate,
+    const conflicts = await findConflictingBookings(tx, {
+      barbershopId,
+      startsAt: bookingDate,
       endsAt,
-      booking.date,
-      addMinutes(booking.date, booking.service.durationMinutes),
-    ),
-  )
+    })
 
-  if (conflict) {
-    return {
-      ok: false as const,
-      error: "Esse horário acabou de ser ocupado. Escolha outro.",
+    if (conflicts.length > 0) {
+      return {
+        ok: false as const,
+        error: "Esse horário acabou de ser ocupado. Escolha outro.",
+      }
     }
-  }
 
-  await db.booking.create({
-    data: { serviceId, date: bookingDate, userId: session.user.id },
+    await tx.booking.create({
+      data: { serviceId, date: bookingDate, userId: session.user.id },
+    })
+
+    return { ok: true as const }
   })
+
+  if (!result.ok) return result
 
   revalidatePath("/barbershops", "page")
   revalidatePath("/bookings", "page")

@@ -1,7 +1,8 @@
 import type { Metadata } from "next"
 import { requireBarbershopAdmin } from "@/app/_lib/auth"
 import { Card, CardContent } from "@/app/_components/ui/card"
-import { addMinutes, format } from "date-fns"
+import { addMinutes } from "date-fns"
+import { formatDay, formatInBarbershop } from "@/app/_lib/time-zone"
 import { BookingStatus } from "@prisma/client"
 import { CalendarDaysIcon, LockIcon } from "lucide-react"
 import { redirect } from "next/navigation"
@@ -14,7 +15,7 @@ import { getDayAgenda } from "../_data/get-day-agenda"
 import {
   BOOKING_STATUS_META,
   formatDuration,
-  parseDateParam,
+  parseDayParam,
 } from "../_lib/format"
 import { cn } from "@/app/_lib/utils"
 
@@ -51,8 +52,8 @@ const Schedule = async ({ searchParams }: ScheduleProps) => {
   if (!admin) redirect("/")
 
   const { date: dateParam } = await searchParams
-  const date = parseDateParam(dateParam)
-  const { bookings, blocks } = await getDayAgenda(admin.barbershopId, date)
+  const day = parseDayParam(dateParam)
+  const { bookings, blocks } = await getDayAgenda(admin.barbershopId, day)
 
   const timeline: TimelineEntry[] = [
     ...bookings.map<TimelineEntry>((booking) => ({
@@ -80,7 +81,7 @@ const Schedule = async ({ searchParams }: ScheduleProps) => {
         eyebrow="Agenda"
         title="Gestão de horários"
         description="Escolha um dia para ver a ocupação e bloquear folgas ou almoço."
-        action={<DayNavigator date={date} />}
+        action={<DayNavigator day={day} />}
       />
 
       <div className="grid gap-6 lg:grid-cols-12">
@@ -88,18 +89,18 @@ const Schedule = async ({ searchParams }: ScheduleProps) => {
         <div className="space-y-6 lg:col-span-5 xl:col-span-4">
           <Card>
             <CardContent className="flex justify-center p-2 sm:p-4">
-              <ScheduleCalendar date={date} />
+              <ScheduleCalendar day={day} />
             </CardContent>
           </Card>
 
-          <BlockManager date={date} blocks={blocks} />
+          <BlockManager day={day} blocks={blocks} />
         </div>
 
         {/* Linha do tempo do dia */}
         <div className="space-y-3 lg:col-span-7 xl:col-span-8">
           <div className="flex items-center justify-between">
             <h2 className="text-muted-foreground text-[11px] font-bold tracking-wider uppercase">
-              {format(date, "dd/MM/yyyy")}
+              {formatDay(day, "dd/MM/yyyy")}
             </h2>
             <span className="text-muted-foreground text-xs">
               {timeline.length} {timeline.length === 1 ? "item" : "itens"}
@@ -134,7 +135,7 @@ const Schedule = async ({ searchParams }: ScheduleProps) => {
                       <CardContent className="flex items-center gap-4 p-4">
                         <div className="w-14 shrink-0 text-center">
                           <p className="font-bold">
-                            {format(entry.startsAt, "HH:mm")}
+                            {formatInBarbershop(entry.startsAt, "HH:mm")}
                           </p>
                           <p className="text-muted-foreground text-[11px]">
                             {formatDuration(minutes)}

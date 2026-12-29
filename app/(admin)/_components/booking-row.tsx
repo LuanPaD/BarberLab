@@ -10,7 +10,8 @@ import { Button } from "@/app/_components/ui/button"
 import { Card, CardContent } from "@/app/_components/ui/card"
 import { cn } from "@/app/_lib/utils"
 import { BookingStatus } from "@prisma/client"
-import { addMinutes, format } from "date-fns"
+import { addMinutes } from "date-fns"
+import { formatInBarbershop } from "@/app/_lib/time-zone"
 import { CheckIcon, RotateCcwIcon, UserXIcon, XIcon } from "lucide-react"
 import { useTransition } from "react"
 import { toast } from "sonner"
@@ -67,10 +68,10 @@ const BookingRow = ({
         {/* Faixa de horário */}
         <div className="bg-secondary/40 flex shrink-0 items-center gap-3 px-5 py-3 sm:w-[104px] sm:flex-col sm:items-center sm:justify-center sm:gap-0.5 sm:rounded-l-xl sm:px-4 sm:py-5">
           <p className="text-xl font-bold sm:text-2xl">
-            {format(booking.date, "HH:mm")}
+            {formatInBarbershop(booking.date, "HH:mm")}
           </p>
           <p className="text-muted-foreground text-xs">
-            até {format(endsAt, "HH:mm")}
+            até {formatInBarbershop(endsAt, "HH:mm")}
           </p>
         </div>
 
